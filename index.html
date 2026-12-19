@@ -1,171 +1,313 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Breast Cancer KNN Predictor</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #f4f6f9; color: #1f2937; padding: 24px; line-height: 1.5; }
-    .container { max-width: 900px; margin: 0 auto; }
-    header { background: #4f46e5; color: white; padding: 24px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-    header h1 { font-size: 1.6rem; margin-bottom: 6px; }
-    header p { opacity: 0.9; font-size: 0.95rem; }
-    .api-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; background: #fef3c7; color: #92400e; }
-    .api-badge.online { background: #dcfce7; color: #166534; }
-    .api-badge.offline { background: #fee2e2; color: #991b1b; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
-    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
-    .card h2 { font-size: 1.2rem; margin-bottom: 14px; color: #111827; }
-    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
-    .metric { background: #eef2ff; padding: 14px; border-radius: 8px; text-align: center; }
-    .metric .label { font-size: 0.8rem; color: #4338ca; font-weight: 600; text-transform: uppercase; }
-    .metric .value { font-size: 1.3rem; font-weight: 700; color: #1e1b4b; margin-top: 4px; }
-    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-    button { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
-    .btn-primary { background: #4f46e5; color: white; }
-    .btn-primary:hover { background: #4338ca; }
-    .btn-secondary { background: #e5e7eb; color: #1f2937; }
-    .btn-secondary:hover { background: #d1d5db; }
-    textarea { width: 100%; height: 100px; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-family: monospace; font-size: 0.9rem; resize: vertical; }
-    .status { font-size: 0.9rem; color: #6b7280; margin-top: 8px; }
-    .result-box { margin-top: 16px; padding: 16px; border-radius: 8px; display: none; font-weight: 600; }
-    .result-benign { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .result-malignant { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .result-error { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-    table { width: 100%; max-width: 340px; border-collapse: collapse; margin-top: 12px; }
-    th, td { border: 1px solid #d1d5db; padding: 8px; text-align: center; font-size: 0.9rem; }
-    th { background: #f3f4f6; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Breast Cancer KNN Prediction</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Breast Cancer KNN Prediction</h1>
-        <p>Live API: https://breast-cancer-knn-api-b279.onrender.com</p>
-      </div>
-      <div class="api-badge" id="apiBadge">
-        <span class="dot"></span>
-        <span id="apiBadgeText">Checking API...</span>
-      </div>
-    </header>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand fw-semibold">Breast Cancer KNN Prediction</span>
+            <div class="d-flex align-items-center gap-2">
+                <span id="apiStatusBadge" class="badge text-bg-secondary">Checking API...</span>
+            </div>
+        </div>
+    </nav>
 
-    <!-- Model Metrics Section -->
-    <div class="card">
-      <h2>Model Performance Metrics</h2>
-      <div class="metrics-grid" id="metricsGrid">
-        <div class="metric"><div class="label">Accuracy</div><div class="value" id="m-accuracy">-</div></div>
-        <div class="metric"><div class="label">Precision</div><div class="value" id="m-precision">-</div></div>
-        <div class="metric"><div class="label">Recall</div><div class="value" id="m-recall">-</div></div>
-        <div class="metric"><div class="label">F1 Score</div><div class="value" id="m-f1">-</div></div>
-        <div class="metric"><div class="label">Specificity</div><div class="value" id="m-specificity">-</div></div>
-        <div class="metric"><div class="label">AUC</div><div class="value" id="m-auc">-</div></div>
-      </div>
-      <table>
-        <thead>
-          <tr><th colspan="3">Confusion Matrix</th></tr>
-        </thead>
-        <tbody>
-          <tr><th>TN</th><td id="cm-tn">-</td><th>FP</th></tr>
-          <tr><td id="cm-fp">-</td><th>FN</th><td id="cm-fn">-</td></tr>
-          <tr><th>TP</th><td colspan="2" id="cm-tp">-</td></tr>
-        </tbody>
-      </table>
-      <p class="status" id="metricsStatus">API load thai rahi che... (Free Render server ne wake up thava ~50s lagi shake che)</p>
-    </div>
+    <main class="container pb-5">
+        <div class="row g-4">
+            <!-- Input Form & Metrics -->
+            <div class="col-lg-8">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                        <h5 class="mb-0">Diagnosis Input Details</h5>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" id="loadBenignBtn" class="btn btn-outline-success btn-sm">Load Sample Benign</button>
+                            <button type="button" id="loadMalignantBtn" class="btn btn-outline-danger btn-sm">Load Sample Malignant</button>
+                            <button type="button" id="resetBtn" class="btn btn-outline-secondary btn-sm">Reset</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form id="predictForm" novalidate>
+                            <!-- API Base URL -->
+                            <div class="mb-4">
+                                <label for="apiBaseUrl" class="form-label fw-semibold">API Base URL</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="url" class="form-control" id="apiBaseUrl" value="https://breast-cancer-knn-api-b279.onrender.com" required>
+                                    <button type="button" id="checkHealthBtn" class="btn btn-outline-secondary">Check</button>
+                                </div>
+                            </div>
 
-    <!-- Prediction Section -->
-    <div class="card">
-      <h2>Predict Diagnosis (30 Features)</h2>
-      <div class="btn-row">
-        <button class="btn-secondary" onclick="fillSample('benign')">Load Sample Benign</button>
-        <button class="btn-secondary" onclick="fillSample('malignant')">Load Sample Malignant</button>
-      </div>
-      <textarea id="featuresInput" placeholder="30 numeric features comma-separated nakho (e.g. 17.99, 10.38, 122.8, ...)"></textarea>
-      <div style="margin-top: 12px;">
-        <button class="btn-primary" onclick="predictCancer()">Predict Now</button>
-      </div>
-      <div class="result-box" id="resultBox"></div>
-    </div>
-  </div>
+                            <!-- 30 Features Input -->
+                            <h6 class="text-uppercase text-muted small fw-bold mb-2">30 Numeric Features (Comma-Separated)</h6>
+                            <div class="mb-2">
+                                <textarea class="form-control font-monospace" id="featuresInput" rows="4" placeholder="30 numeric features comma-separated nakho (e.g. 17.99, 10.38, 122.8, ...)" required></textarea>
+                            </div>
+                            <div class="form-text mb-4" id="metricsStatus">
+                                API load thai rahi che... (Free Render server ne wake up thava ~50s lagi shake che)
+                            </div>
 
-  <script>
-    const API_BASE = "https://breast-cancer-knn-api-b279.onrender.com";
+                            <div class="d-grid">
+                                <button type="submit" id="submitBtn" class="btn btn-primary btn-lg">
+                                    <span id="submitSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+                                    Predict Diagnosis
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
 
-    // Sample 30-feature inputs from sklearn breast cancer dataset
-    const SAMPLES = {
-      malignant: [17.99, 10.38, 122.8, 1001.0, 0.1184, 0.2776, 0.3001, 0.1471, 0.2419, 0.07871, 1.095, 0.9053, 8.589, 153.4, 0.006399, 0.04904, 0.05373, 0.01587, 0.03003, 0.006193, 25.38, 17.33, 184.6, 2019.0, 0.1622, 0.6656, 0.7119, 0.2654, 0.4601, 0.1189],
-      benign: [13.54, 14.36, 87.46, 566.3, 0.09779, 0.08129, 0.06664, 0.04781, 0.1885, 0.05766, 0.2699, 0.7886, 2.058, 23.56, 0.008462, 0.0146, 0.02387, 0.01315, 0.0198, 0.0023, 15.11, 19.26, 99.7, 711.2, 0.144, 0.1773, 0.239, 0.1288, 0.2977, 0.07259]
-    };
+                <!-- Model Performance Metrics -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0">Model Performance Metrics</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-4 text-center">
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded bg-light p-3">
+                                    <div class="small text-muted fw-semibold text-uppercase">Accuracy</div>
+                                    <div class="fs-5 fw-bold mt-1" id="m-accuracy">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded bg-light p-3">
+                                    <div class="small text-muted fw-semibold text-uppercase">Precision</div>
+                                    <div class="fs-5 fw-bold mt-1" id="m-precision">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded bg-light p-3">
+                                    <div class="small text-muted fw-semibold text-uppercase">Recall</div>
+                                    <div class="fs-5 fw-bold mt-1" id="m-recall">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded bg-light p-3">
+                                    <div class="small text-muted fw-semibold text-uppercase">F1 Score</div>
+                                    <div class="fs-5 fw-bold mt-1" id="m-f1">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded bg-light p-3">
+                                    <div class="small text-muted fw-semibold text-uppercase">Specificity</div>
+                                    <div class="fs-5 fw-bold mt-1" id="m-specificity">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="border rounded bg-light p-3">
+                                    <div class="small text-muted fw-semibold text-uppercase">AUC</div>
+                                    <div class="fs-5 fw-bold mt-1" id="m-auc">-</div>
+                                </div>
+                            </div>
+                        </div>
 
-    function fillSample(type) {
-      document.getElementById("featuresInput").value = SAMPLES[type].join(", ");
-    }
+                        <h6 class="text-uppercase text-muted small fw-bold mb-2">Confusion Matrix</h6>
+                        <table class="table table-bordered text-center mb-0" style="max-width: 340px;">
+                            <tbody>
+                                <tr>
+                                    <th class="table-light">TN</th>
+                                    <td id="cm-tn">-</td>
+                                    <th class="table-light">FP</th>
+                                </tr>
+                                <tr>
+                                    <td id="cm-fp">-</td>
+                                    <th class="table-light">FN</th>
+                                    <td id="cm-fn">-</td>
+                                </tr>
+                                <tr>
+                                    <th class="table-light">TP</th>
+                                    <td colspan="2" id="cm-tp">-</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
 
-    async function loadMetrics() {
-      const statusEl = document.getElementById("metricsStatus");
-      const badge = document.getElementById("apiBadge");
-      const badgeText = document.getElementById("apiBadgeText");
-      try {
-        const res = await fetch(`${API_BASE}/`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        document.getElementById("m-accuracy").textContent = (data.accuracy * 100).toFixed(2) + "%";
-        document.getElementById("m-precision").textContent = (data.precision * 100).toFixed(2) + "%";
-        document.getElementById("m-recall").textContent = (data.recall * 100).toFixed(2) + "%";
-        document.getElementById("m-f1").textContent = (data.f1_score * 100).toFixed(2) + "%";
-        document.getElementById("m-specificity").textContent = (data.specificity * 100).toFixed(2) + "%";
-        document.getElementById("m-auc").textContent = data.auc;
-        document.getElementById("cm-tn").textContent = data.confusion_matrix.TN;
-        document.getElementById("cm-fp").textContent = data.confusion_matrix.FP;
-        document.getElementById("cm-fn").textContent = data.confusion_matrix.FN;
-        document.getElementById("cm-tp").textContent = data.confusion_matrix.TP;
-        statusEl.textContent = `Connected! Dataset shape: ${data.dataset_shape[0]} rows × ${data.dataset_shape[1]} features`;
-        badge.className = "api-badge online";
-        badgeText.textContent = "API is Online";
-      } catch (err) {
-        statusEl.textContent = `Metrics load nathi thaya (${err.message}). Jo CORS error aave to app.py ma flask-cors add karvu padse.`;
-        badge.className = "api-badge offline";
-        badgeText.textContent = "API Offline";
-      }
-    }
+            <!-- Prediction Result -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm sticky-top" style="top: 1.5rem;">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0">Prediction Result</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="emptyState" class="text-center text-muted py-4">
+                            <p class="mb-0">Submit 30 features to get a diagnosis prediction.</p>
+                        </div>
 
-    async function predictCancer() {
-      const box = document.getElementById("resultBox");
-      const raw = document.getElementById("featuresInput").value.trim();
-      const features = raw.split(",").map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+                        <div id="errorAlert" class="alert alert-danger d-none" role="alert"></div>
 
-      if (features.length !== 30) {
-        box.style.display = "block";
-        box.className = "result-box result-error";
-        box.textContent = `Krupa karine exact 30 numbers nakho (tamne ${features.length} malya che).`;
-        return;
-      }
+                        <div id="resultPanel" class="d-none">
+                            <div id="resultAlert" class="alert mb-4" role="alert">
+                                <div class="small text-uppercase fw-bold opacity-75">Diagnosis</div>
+                                <div id="resultText" class="fs-4 fw-bold text-uppercase"></div>
+                            </div>
 
-      box.style.display = "block";
-      box.className = "result-box";
-      box.textContent = "Predicting...";
+                            <div class="mb-4">
+                                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                    <span>Malignant Probability</span>
+                                    <span id="malignantProbText">0%</span>
+                                </div>
+                                <div class="progress" style="height: 12px;">
+                                    <div id="malignantProbBar" class="progress-bar bg-danger" role="progressbar" style="width: 0%"></div>
+                                </div>
+                            </div>
 
-      try {
-        const res = await fetch(`${API_BASE}/predict`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ features })
+                            <div>
+                                <div class="small text-muted fw-semibold mb-1">Raw Response</div>
+                                <pre id="rawJson" class="bg-light border rounded p-2 small mb-0"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const SAMPLES = {
+            malignant: [17.99, 10.38, 122.8, 1001.0, 0.1184, 0.2776, 0.3001, 0.1471, 0.2419, 0.07871, 1.095, 0.9053, 8.589, 153.4, 0.006399, 0.04904, 0.05373, 0.01587, 0.03003, 0.006193, 25.38, 17.33, 184.6, 2019.0, 0.1622, 0.6656, 0.7119, 0.2654, 0.4601, 0.1189],
+            benign: [13.54, 14.36, 87.46, 566.3, 0.09779, 0.08129, 0.06664, 0.04781, 0.1885, 0.05766, 0.2699, 0.7886, 2.058, 23.56, 0.008462, 0.0146, 0.02387, 0.01315, 0.0198, 0.0023, 15.11, 19.26, 99.7, 711.2, 0.144, 0.1773, 0.239, 0.1288, 0.2977, 0.07259]
+        };
+
+        const apiBaseUrlInput = document.getElementById("apiBaseUrl");
+        const apiStatusBadge = document.getElementById("apiStatusBadge");
+        const metricsStatus = document.getElementById("metricsStatus");
+        const featuresInput = document.getElementById("featuresInput");
+        const predictForm = document.getElementById("predictForm");
+        const submitBtn = document.getElementById("submitBtn");
+        const submitSpinner = document.getElementById("submitSpinner");
+        const emptyState = document.getElementById("emptyState");
+        const errorAlert = document.getElementById("errorAlert");
+        const resultPanel = document.getElementById("resultPanel");
+
+        function getApiBaseUrl() {
+            return apiBaseUrlInput.value.trim().replace(/\/+$/, "");
+        }
+
+        function fillSample(type) {
+            featuresInput.value = SAMPLES[type].join(", ");
+        }
+
+        function showError(message) {
+            emptyState.classList.add("d-none");
+            resultPanel.classList.add("d-none");
+            errorAlert.textContent = message;
+            errorAlert.classList.remove("d-none");
+        }
+
+        function showResult(data) {
+            emptyState.classList.add("d-none");
+            errorAlert.classList.add("d-none");
+            resultPanel.classList.remove("d-none");
+
+            const isMalignant = data.diagnosis === "malignant";
+            const resultAlert = document.getElementById("resultAlert");
+            resultAlert.className = `alert mb-4 ${isMalignant ? "alert-danger" : "alert-success"}`;
+
+            document.getElementById("resultText").textContent = data.diagnosis;
+
+            const probPct = (data.malignant_probability * 100).toFixed(2);
+            document.getElementById("malignantProbText").textContent = `${probPct}%`;
+            document.getElementById("malignantProbBar").style.width = `${probPct}%`;
+
+            document.getElementById("rawJson").textContent = JSON.stringify(data, null, 2);
+        }
+
+        async function checkApiAndMetrics() {
+            const baseUrl = getApiBaseUrl();
+            apiStatusBadge.className = "badge text-bg-secondary";
+            apiStatusBadge.textContent = "Checking API...";
+
+            if (!baseUrl) {
+                apiStatusBadge.className = "badge text-bg-danger";
+                apiStatusBadge.textContent = "API Offline";
+                metricsStatus.textContent = "Krupa karine valid API Base URL nakho.";
+                return;
+            }
+
+            metricsStatus.textContent = "API status check thai rahyu che...";
+
+            try {
+                const res = await fetch(`${baseUrl}/`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                document.getElementById("m-accuracy").textContent = (data.accuracy * 100).toFixed(2) + "%";
+                document.getElementById("m-precision").textContent = (data.precision * 100).toFixed(2) + "%";
+                document.getElementById("m-recall").textContent = (data.recall * 100).toFixed(2) + "%";
+                document.getElementById("m-f1").textContent = (data.f1_score * 100).toFixed(2) + "%";
+                document.getElementById("m-specificity").textContent = (data.specificity * 100).toFixed(2) + "%";
+                document.getElementById("m-auc").textContent = data.auc;
+                document.getElementById("cm-tn").textContent = data.confusion_matrix.TN;
+                document.getElementById("cm-fp").textContent = data.confusion_matrix.FP;
+                document.getElementById("cm-fn").textContent = data.confusion_matrix.FN;
+                document.getElementById("cm-tp").textContent = data.confusion_matrix.TP;
+
+                metricsStatus.textContent = `Connected! Dataset shape: ${data.dataset_shape[0]} rows × ${data.dataset_shape[1]} features`;
+                apiStatusBadge.className = "badge text-bg-success";
+                apiStatusBadge.textContent = "API Online";
+            } catch (err) {
+                metricsStatus.textContent = `Metrics load nathi thaya (${err.message}). Jo CORS error aave to app.py ma flask-cors add karvu padse.`;
+                apiStatusBadge.className = "badge text-bg-danger";
+                apiStatusBadge.textContent = "API Offline";
+            }
+        }
+
+        predictForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const baseUrl = getApiBaseUrl();
+            const raw = featuresInput.value.trim();
+            const features = raw.split(",").map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+
+            if (!baseUrl) {
+                showError("Krupa karine API Base URL nakho.");
+                return;
+            }
+
+            if (features.length !== 30) {
+                showError(`Krupa karine exact 30 numbers nakho (tamne ${features.length} malya che).`);
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitSpinner.classList.remove("d-none");
+
+            try {
+                const res = await fetch(`${baseUrl}/predict`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ features })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+                showResult(data);
+            } catch (err) {
+                showError(`Unable to connect to API at ${baseUrl}: ${err.message}`);
+            } finally {
+                submitBtn.disabled = false;
+                submitSpinner.classList.add("d-none");
+            }
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
-        const isMalignant = data.diagnosis === "malignant";
-        box.className = `result-box ${isMalignant ? "result-malignant" : "result-benign"}`;
-        box.textContent = `Diagnosis: ${data.diagnosis.toUpperCase()} | Malignant Probability: ${(data.malignant_probability * 100).toFixed(2)}%`;
-      } catch (err) {
-        box.className = "result-box result-error";
-        box.textContent = `Error: ${err.message}`;
-      }
-    }
+        document.getElementById("loadBenignBtn").addEventListener("click", () => fillSample("benign"));
+        document.getElementById("loadMalignantBtn").addEventListener("click", () => fillSample("malignant"));
 
-    loadMetrics();
-  </script>
+        document.getElementById("resetBtn").addEventListener("click", () => {
+            featuresInput.value = "";
+            resultPanel.classList.add("d-none");
+            errorAlert.classList.add("d-none");
+            emptyState.classList.remove("d-none");
+        });
+
+        document.getElementById("checkHealthBtn").addEventListener("click", checkApiAndMetrics);
+
+        checkApiAndMetrics();
+    </script>
 </body>
 </html>
