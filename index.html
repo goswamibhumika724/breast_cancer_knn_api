@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breast Cancer KNN Predictor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f4f6f9; color: #1f2937; padding: 24px; line-height: 1.5; }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { background: #4f46e5; color: white; padding: 24px; border-radius: 12px; margin-bottom: 20px; }
+    header h1 { font-size: 1.6rem; margin-bottom: 6px; }
+    header p { opacity: 0.9; font-size: 0.95rem; }
+    .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .card h2 { font-size: 1.2rem; margin-bottom: 14px; color: #111827; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+    .metric { background: #eef2ff; padding: 14px; border-radius: 8px; text-align: center; }
+    .metric .label { font-size: 0.8rem; color: #4338ca; font-weight: 600; text-transform: uppercase; }
+    .metric .value { font-size: 1.3rem; font-weight: 700; color: #1e1b4b; margin-top: 4px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    button { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+    .btn-primary { background: #4f46e5; color: white; }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-secondary { background: #e5e7eb; color: #1f2937; }
+    .btn-secondary:hover { background: #d1d5db; }
+    textarea { width: 100%; height: 100px; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-family: monospace; font-size: 0.9rem; resize: vertical; }
+    .status { font-size: 0.9rem; color: #6b7280; margin-top: 8px; }
+    .result-box { margin-top: 16px; padding: 16px; border-radius: 8px; display: none; font-weight: 600; }
+    .result-benign { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .result-malignant { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .result-error { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    table { width: 100%; max-width: 340px; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #d1d5db; padding: 8px; text-align: center; font-size: 0.9rem; }
+    th { background: #f3f4f6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Breast Cancer KNN Prediction</h1>
+      <p>Live API: https://breast-cancer-knn-api-b279.onrender.com</p>
+    </header>
+
+    <!-- Model Metrics Section -->
+    <div class="card">
+      <h2>Model Performance Metrics</h2>
+      <div class="metrics-grid" id="metricsGrid">
+        <div class="metric"><div class="label">Accuracy</div><div class="value" id="m-accuracy">-</div></div>
+        <div class="metric"><div class="label">Precision</div><div class="value" id="m-precision">-</div></div>
+        <div class="metric"><div class="label">Recall</div><div class="value" id="m-recall">-</div></div>
+        <div class="metric"><div class="label">F1 Score</div><div class="value" id="m-f1">-</div></div>
+        <div class="metric"><div class="label">Specificity</div><div class="value" id="m-specificity">-</div></div>
+        <div class="metric"><div class="label">AUC</div><div class="value" id="m-auc">-</div></div>
+      </div>
+      <table>
+        <thead>
+          <tr><th colspan="3">Confusion Matrix</th></tr>
+        </thead>
+        <tbody>
+          <tr><th>TN</th><td id="cm-tn">-</td><th>FP</th></tr>
+          <tr><td id="cm-fp">-</td><th>FN</th><td id="cm-fn">-</td></tr>
+          <tr><th>TP</th><td colspan="2" id="cm-tp">-</td></tr>
+        </tbody>
+      </table>
+      <p class="status" id="metricsStatus">API load thai rahi che... (Free Render server ne wake up thava ~50s lagi shake che)</p>
+    </div>
+
+    <!-- Prediction Section -->
+    <div class="card">
+      <h2>Predict Diagnosis (30 Features)</h2>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="fillSample('benign')">Load Sample Benign</button>
+        <button class="btn-secondary" onclick="fillSample('malignant')">Load Sample Malignant</button>
+      </div>
+      <textarea id="featuresInput" placeholder="30 numeric features comma-separated nakho (e.g. 17.99, 10.38, 122.8, ...)"></textarea>
+      <div style="margin-top: 12px;">
+        <button class="btn-primary" onclick="predictCancer()">Predict Now</button>
+      </div>
+      <div class="result-box" id="resultBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "https://breast-cancer-knn-api-b279.onrender.com";
+
+    // Sample 30-feature inputs from sklearn breast cancer dataset
+    const SAMPLES = {
+      malignant: [17.99, 10.38, 122.8, 1001.0, 0.1184, 0.2776, 0.3001, 0.1471, 0.2419, 0.07871, 1.095, 0.9053, 8.589, 153.4, 0.006399, 0.04904, 0.05373, 0.01587, 0.03003, 0.006193, 25.38, 17.33, 184.6, 2019.0, 0.1622, 0.6656, 0.7119, 0.2654, 0.4601, 0.1189],
+      benign: [13.54, 14.36, 87.46, 566.3, 0.09779, 0.08129, 0.06664, 0.04781, 0.1885, 0.05766, 0.2699, 0.7886, 2.058, 23.56, 0.008462, 0.0146, 0.02387, 0.01315, 0.0198, 0.0023, 15.11, 19.26, 99.7, 711.2, 0.144, 0.1773, 0.239, 0.1288, 0.2977, 0.07259]
+    };
+
+    function fillSample(type) {
+      document.getElementById("featuresInput").value = SAMPLES[type].join(", ");
+    }
+
+    async function loadMetrics() {
+      const statusEl = document.getElementById("metricsStatus");
+      try {
+        const res = await fetch(`${API_BASE}/`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        document.getElementById("m-accuracy").textContent = (data.accuracy * 100).toFixed(2) + "%";
+        document.getElementById("m-precision").textContent = (data.precision * 100).toFixed(2) + "%";
+        document.getElementById("m-recall").textContent = (data.recall * 100).toFixed(2) + "%";
+        document.getElementById("m-f1").textContent = (data.f1_score * 100).toFixed(2) + "%";
+        document.getElementById("m-specificity").textContent = (data.specificity * 100).toFixed(2) + "%";
+        document.getElementById("m-auc").textContent = data.auc;
+        document.getElementById("cm-tn").textContent = data.confusion_matrix.TN;
+        document.getElementById("cm-fp").textContent = data.confusion_matrix.FP;
+        document.getElementById("cm-fn").textContent = data.confusion_matrix.FN;
+        document.getElementById("cm-tp").textContent = data.confusion_matrix.TP;
+        statusEl.textContent = `Connected! Dataset shape: ${data.dataset_shape[0]} rows × ${data.dataset_shape[1]} features`;
+      } catch (err) {
+        statusEl.textContent = `Metrics load nathi thaya (${err.message}). Jo CORS error aave to app.py ma flask-cors add karvu padse.`;
+      }
+    }
+
+    async function predictCancer() {
+      const box = document.getElementById("resultBox");
+      const raw = document.getElementById("featuresInput").value.trim();
+      const features = raw.split(",").map(v => parseFloat(v.trim())).filter(v => !isNaN(v));
+
+      if (features.length !== 30) {
+        box.style.display = "block";
+        box.className = "result-box result-error";
+        box.textContent = `Krupa karine exact 30 numbers nakho (tamne ${features.length} malya che).`;
+        return;
+      }
+
+      box.style.display = "block";
+      box.className = "result-box";
+      box.textContent = "Predicting...";
+
+      try {
+        const res = await fetch(`${API_BASE}/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ features })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        const isMalignant = data.diagnosis === "malignant";
+        box.className = `result-box ${isMalignant ? "result-malignant" : "result-benign"}`;
+        box.textContent = `Diagnosis: ${data.diagnosis.toUpperCase()} | Malignant Probability: ${(data.malignant_probability * 100).toFixed(2)}%`;
+      } catch (err) {
+        box.className = "result-box result-error";
+        box.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    loadMetrics();
+  </script>
+</body>
+</html>

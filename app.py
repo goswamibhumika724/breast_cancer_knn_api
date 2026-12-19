@@ -20,6 +20,8 @@ from sklearn.metrics import (
 )
 
 app = Flask(__name__)
+from flask_cors import CORS
+CORS(app)
 
 # 1. Load Dataset
 data = load_breast_cancer()
