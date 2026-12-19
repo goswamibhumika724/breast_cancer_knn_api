@@ -8,9 +8,13 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #f4f6f9; color: #1f2937; padding: 24px; line-height: 1.5; }
     .container { max-width: 900px; margin: 0 auto; }
-    header { background: #4f46e5; color: white; padding: 24px; border-radius: 12px; margin-bottom: 20px; }
+    header { background: #4f46e5; color: white; padding: 24px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
     header h1 { font-size: 1.6rem; margin-bottom: 6px; }
     header p { opacity: 0.9; font-size: 0.95rem; }
+    .api-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; background: #fef3c7; color: #92400e; }
+    .api-badge.online { background: #dcfce7; color: #166534; }
+    .api-badge.offline { background: #fee2e2; color: #991b1b; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
     .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
     .card h2 { font-size: 1.2rem; margin-bottom: 14px; color: #111827; }
     .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
@@ -37,8 +41,14 @@
 <body>
   <div class="container">
     <header>
-      <h1>Breast Cancer KNN Prediction</h1>
-      <p>Live API: https://breast-cancer-knn-api-b279.onrender.com</p>
+      <div>
+        <h1>Breast Cancer KNN Prediction</h1>
+        <p>Live API: https://breast-cancer-knn-api-b279.onrender.com</p>
+      </div>
+      <div class="api-badge" id="apiBadge">
+        <span class="dot"></span>
+        <span id="apiBadgeText">Checking API...</span>
+      </div>
     </header>
 
     <!-- Model Metrics Section -->
@@ -95,6 +105,8 @@
 
     async function loadMetrics() {
       const statusEl = document.getElementById("metricsStatus");
+      const badge = document.getElementById("apiBadge");
+      const badgeText = document.getElementById("apiBadgeText");
       try {
         const res = await fetch(`${API_BASE}/`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -110,8 +122,12 @@
         document.getElementById("cm-fn").textContent = data.confusion_matrix.FN;
         document.getElementById("cm-tp").textContent = data.confusion_matrix.TP;
         statusEl.textContent = `Connected! Dataset shape: ${data.dataset_shape[0]} rows × ${data.dataset_shape[1]} features`;
+        badge.className = "api-badge online";
+        badgeText.textContent = "API is Online";
       } catch (err) {
         statusEl.textContent = `Metrics load nathi thaya (${err.message}). Jo CORS error aave to app.py ma flask-cors add karvu padse.`;
+        badge.className = "api-badge offline";
+        badgeText.textContent = "API Offline";
       }
     }
 
